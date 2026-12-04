@@ -64,6 +64,10 @@
 .define 1 _y				0x79
 .define 1 _z				0x7a
 
+
+// .start 0x3000 // Start as an SD program
+
+
 0x0d, 0x10,	// 0x0000: OUT NEW_LINE, A   // Space from previous run on the minicom
 0x0d, 0x10,	// 0x0002: OUT NEW_LINE, A
 0x0d, 0x42,	// 0x0004: OUT _B, A

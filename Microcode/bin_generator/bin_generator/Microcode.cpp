@@ -391,6 +391,11 @@ int main(void)
         }
     };
 
+    // Identify unused signals
+    unsigned char used_0_7 = 0;
+    unsigned char used_8_15 = 0;
+    unsigned char used_16_23 = 0;
+
 /////////////////////////////////////////////////////////////////////
     size_t written;
     for (int op_id = 0; op_id < NUM_OPCODE; op_id++)
@@ -409,6 +414,10 @@ int main(void)
             if (written != 1) {
                 perror("Failed to write to micro_16_23");
             }
+            // Check utilization
+            used_0_7   |= OpCode[op_id][clk * 3];
+            used_8_15  |= OpCode[op_id][clk * 3 + 1];
+            used_16_23 |= OpCode[op_id][clk * 3 + 2];
         }
     }
     // Now fill additional 256 Zeros for the "MSB Quiesce" functionality
@@ -435,5 +444,9 @@ int main(void)
     fclose(micro_8_15);
     fclose(micro_16_23);
 
+    printf("Finished creating the three files \n"
+           "Control Utilization:\n"
+           "0_7: %x, 8_15: %x, 16_23: %x \n\n ", used_0_7, used_8_15, used_16_23
+    );
     return 0;
 }

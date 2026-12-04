@@ -47,13 +47,13 @@ OUT ' '
 OUT 'v'
 OUT '1'
 OUT '.'
-OUT '1'
+OUT '2'
 OUT '\n'
 
 
 //	2.	Copy first 8 pages from disk to pages 32 - 39
 
-LDA %DP, H, sdcard[1]
+LDA %DP, H, sdcard[1]  // DP Points at SDCard MMIO
 LDA %DP, L, sdcard[0]
 
 //	Set SDCard command
@@ -68,16 +68,35 @@ LDA %DP, L, sdcard[0]
 //	R0: i = 0 to 7 (page counter)
 //	R1: SDCard command byte (0 - 3)
 //	R2: SDCard command byte value
+//  R3: Marker 0x0C 
 
-LDR R0, #0		    //	for (i = 0; i < 8; i++)
+LDR R0, #0		    //for (i = 0; i < 8; i++)
+LDA %BP, L, #0xFF   // BP Points to the last byte in each destination page
+LDR R3 #0x0C        // Write Marker   
 :for_loop 		
 LDR R2, #32		    //	(Page = 32 + i)
-ADD R2, R2, R0
+ADD R2, R2, R0      // R2 Stores the destination page
+
+MGA %BP, H, R2      // BP points to the last byte of the page to be populated
+SDW R3  %BP, #0     // Mark the last byte with 0x0C
+
 SDW R2, %DP, #0     // Byte 0: Page = 32 + i
 LDR R2, #0x00	    //	Set Sector High = 0x00
 SDW R2, %DP, #1     // Byte 1: Sector High = 0
 SDW R0, %DP, #2     // Byte 2: Sector Low  = i
 SDW R2, %DP, #3     // Byte 3: Go (R2 is ignored)
+LDW R3, %BP, #0     // Check the Mark
+TST R3, #0x0E
+BNE :page_written
+OUT 'F'
+OUT 'a'
+OUT 'i'
+OUT 'l'
+OUT ' '
+OUT R0, I
+OUT '\n'
+:page_written
+OUT '.'
 INC R0
 TST R0, #8		
 BNE :for_loop
