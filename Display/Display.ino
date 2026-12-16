@@ -298,6 +298,10 @@ void send_char_to_ByteFrost(byte inputChar)
   * The format is similar to the original UART with a leading 'Start' bit that is used by the HW
   * to indicate the charecter is ready. 
   * The main difference from directly connecting to the ByteFrost HW is that it avoids the need to have a local clock at 57,600 Hz.
+  * 
+  * In PCB the order of the bits is revesed! 
+  * In Breadboard the first bit sent is lsb and the last is msb
+  * In the PCB the first bit sent is msb and last is lsb
   */
   int i;
   /*
@@ -313,7 +317,9 @@ void send_char_to_ByteFrost(byte inputChar)
     delayMicroseconds(1);
     digitalWrite(kbd_clk, 0);  // Finish at zero 
 
-  for (i = 0; i < 8; i++)
+  // Breadboard order: for (i = 0; i < 8; i++)
+  // PCB Order:        for (i = 7; i >= 0 ; i--)
+  for(i = 7; i >= 0; i--)
   {
     digitalWrite(kbd_data, (inputChar >> i) & 0x01);
     delayMicroseconds(1);
@@ -376,7 +382,7 @@ void loop() {
   {
       inputChar = Serial.read();
       send_char_to_ByteFrost(inputChar);
-#if 0      
+#if 0
       // Debug - echo the charecter on the display
       // Read input and add to queue
       input_type = 0; // ASCII     
