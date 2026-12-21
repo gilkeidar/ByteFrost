@@ -26,10 +26,11 @@ OUT 'v'
 OUT '1'
 OUT '.'
 OUT '0'
-OUT '7'
+OUT '8'
 OUT '\n'
 
-.define 2 kbd_addr		0xE207
+// .define 2 kbd_addr		0xE207
+.define 2 kbd_addr		0xF400
 .define 2 command_line 	0x2800   // Reserve 0x2800 .. 0x28FF 
 .define 2 stack_head	0x2FFE   // Stack is growing down. In case SP need to switch, it can be presereved at Stack head (2FFF,2FFE) which are not part of the stack   
 .define 1 max_command_length 255
