@@ -156,7 +156,10 @@
 //       3. Free the return value memory by incrementing SP by the return value
 //          type's size.
 
-// Constants
+// Configuration Constants
+.define 2 STACK_TOP				0xEFFF
+
+// Shell-specific Constants
 .define	1 MAX_COMMAND_LEN		127
 .define 1 MAX_COMMAND_NAME_LEN	5
 .define 1 NUM_COMMANDS			31		// not 32 so that argc fits in same page
@@ -174,6 +177,199 @@
 .define 2 argc					0x28F8
 .define	2 command_buf			0x2900
 .define	2 argv					0x2980
+
+// void __start(void) 
+// @brief The entry point of the ByteFrost shell program.
+// This function sets up the stack in order to call main() using the ByteFrost
+// calling convention.
+:__start
+.define 1 __start_LOCAL_ret		-2
+//	1. Set up stack
+//		1.	SP, BP = top of stack
+LDR R0, STACK_TOP[0]
+LDR R1, STACK_TOP[1]
+MGA %SP, L, R0
+MGA %SP, H, R1
+MAA %BP, %SP, #0
+//	2. int ret = main(); (no arguments)
+//		1.	Allocate space for the int return type of main().
+MAA %SP, %SP, #-2
+//		2.	Push caller-saved registers (not needed; for demonstration)
+PUSH R0
+PUSH R1
+PUSH R2
+PUSH R3
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//		3.	Push callee arguments (needed for return value pointer)
+MAA, %DP, %SP, #6
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//		4.	Call main([int *ret_val])
+CALL :main
+//		5.	Pop callee args (needed for return value)
+POP R0
+POP R0
+//		6.	Restore caller-saved registers
+POP R0
+MGA %DP, L, R0
+POP R0
+MGA %DP, H, R0
+POP R3
+POP R2
+POP R1
+POP R0
+//		7.	DON'T free return value of main() (used as local variable)
+//	3. Print shell return value
+//		printf("SHELL $?: %d", ret_val)
+POP R0	//	R0 = ret_val low
+POP R1	//	R1 = ret_val high
+
+OUT 'S'
+OUT 'H'
+OUT 'E'
+OUT 'L'
+OUT 'L'
+OUT ' '
+OUT '$'
+OUT '?'
+OUT ':'
+OUT ' '
+OUT '0'
+OUT 'x'
+OUT R1, I
+OUT R0, I
+
+//	4. Break
+BRK
+
+:main
+.define 1 main_ARG_ret_val		 4
+.define 1 main_ARG_ret_val_hi	 5
+.define	1 main_LOCAL			-6	// I.e., size of local variable "struct"
+.define 1 main_LOCAL_ret		-2
+.define 1 main_LOCAL_ret_hi		-1
+.define 1 main_LOCAL_tmp1		-4
+.define 1 main_LOCAL_tmp1_hi	-3
+.define 1 main_LOCAL_tmp2		-6
+.define 1 main_LOCAL_tmp2_hi	-5
+//	prolog (assumes caller's return address is at the top of the stack)
+//		1. Push caller's BP to the stack (little-endian)
+//			1. R0 = BP[H], Push R0
+MAG R0, %BP, H
+PUSH R0
+//			2. R0 = BP[L], Push R0
+MAG R0, %BP, L
+PUSH R0
+//		2. BP = SP
+MAA %BP, %SP, #0
+//		3. Make space for local variables
+MAA %SP, %SP, main_LOCAL
+
+//	function body
+//	1.	ret = sub_int(uint8_to_int('A'), uint8_to_int('B'))
+//		1.	int tmp1 = uint8_to_int('A')
+//			*	Don't allocate return value - use tmp1 for it (push its address
+//				as ret_val arg)
+//			1.	Push caller-saved registers (none needed)
+//			2.	Push callee arguments
+//				1.	&tmp1 (return value)
+MAA %DP, %BP, main_LOCAL_tmp1
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//				2. 'A' = 65
+LDR R0, #65
+PUSH R0
+//			3.	Call uint8_to_int()
+CALL :math_uint8_to_int
+//			4.	Pop callee arguments
+MAA %SP, %SP, #3
+//			5.	Pop saved registers (none)
+//		2.	int tmp2 = uint8_to_int('B')
+//			*	Same as previous - use tmp2 for return value
+//			1.	Push caller-saved registers (none needed)
+//			2.	Push callee arguments
+//				1.	&tmp2 (return value)
+MAA %DP, %BP, main_LOCAL_tmp2
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//				2.	'B' = 66
+LDR R0, #65
+PUSH R0
+//			3.	Call uint8_to_int()
+CALL :math_uint8_to_int
+//			4.	Pop callee arguments
+MAA %SP, %SP, #3
+//			5.	Pop saved registers (none)
+//		3.	ret = sub_int(tmp1, tmp2)
+//			*	Don't allocate return value - use ret for it
+//			1.	Push caller-saved registers (none needed)
+//			2.	Push callee arguments
+//				1.	&ret (return value)
+MAA %DP, %BP, main_ARG_ret_val
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//				2.	tmp2
+MAA %DP, %BP, main_LOCAL_tmp2
+LDW R0, %DP, #1
+PUSH R0
+LDW R0, %DP, #0
+PUSH R0
+//				3.	tmp1
+MAA %DP, %BP, main_LOCAL_tmp1
+LDW R0, %DP, #1
+PUSH R0
+LDW R0, %DP, #0
+PUSH R0
+//			3.	Call sub_int()
+CALL :math_sub_int
+//			4.	Pop callee arguments
+MAA %SP, %SP, #6
+//			5.	Pop saved registers (none)
+//	epilog
+//		1.	Write return value
+//			1.	DP = ret_val
+//				1.	R0 = *(BP + ret_val offset) = ret_val lo
+LDW R0, %BP, main_ARG_ret_val
+//				2.	DP[L] = R0 = ret_val lo
+MGA %DP, L, R0
+//				3.	R0 = *(BP + ret_val hi offset) = ret_val hi
+LDW R0, %BP, main_ARG_ret_val_hi
+//				4.	DP[H] = R0 = ret_val hi
+MGA %DP, H, R0
+//			2.	*DP = ret
+//				1.	R0 = *(BP + ret offset) = ret lo
+LDW R0, %BP, main_LOCAL_ret
+//				2. *DP = ret lo
+SDW R0, %DP, #0
+//				3.	R0 = *(BP + ret offset hi) = ret hi
+LDW R0, %BP, main_LOCAL_ret_hi
+//				4. *(DP + 1) = ret hi
+SDW R0, %DP, #1
+//		2.	Free stack frame (SP = BP)
+MAA %SP, %BP, #0
+//		3.	Pop BP from stack
+//			1.	BP = {*(SP + 1), *SP}
+//				1.	R0 = *SP, SP++
+POP R0
+//				2.	BP[L] = R0
+MGA %BP, L, R0
+//				3.	R0 = *SP, SP++
+POP R0
+//				4.	BP[H]
+MGA %BP, H, R0
+//		4.	Return (RTS)
+RTS
 
 // Math Library (math_*)
 
