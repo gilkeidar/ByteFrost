@@ -25,6 +25,7 @@
 // 0x297F   | (command_buf)                    |
 // ...      | (command_buf)                    |
 // 0x2900   | char command_buf[] (128 bytes)   |
+// 0x28FF   | (Reserved)                       |
 // ...      | (Reserved)                       |
 // 0x28F9   | Reserved Space (7 bytes)         |
 // 0x28F8   | int8_t argc (1 byte)             |
