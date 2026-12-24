@@ -157,7 +157,8 @@
 //          type's size.
 
 // Configuration Constants
-.define 2 STACK_TOP				0xEFFF
+.define 2 STACK_TOP				0xDFFF
+.define 4 STACK_TOP_MAGIC		0x5A5A5A5A
 
 // Shell-specific Constants
 .define	1 MAX_COMMAND_LEN		127
@@ -183,16 +184,40 @@
 // This function sets up the stack in order to call main() using the ByteFrost
 // calling convention.
 :__start
+OUT '\n'
+OUT '_'
+OUT '_'
+OUT 's'
+OUT 't'
+OUT 'a'
+OUT 'r'
+OUT 't'
+OUT '\n'
 .define 1 __start_LOCAL_ret		-2
 //	1. Set up stack
-//		1.	SP, BP = top of stack
-LDR R0, STACK_TOP[0]
-LDR R1, STACK_TOP[1]
-MGA %SP, L, R0
-MGA %SP, H, R1
+//		1.	SP = top of stack
+LDA %SP, H, STACK_TOP[1]
+LDA %SP, L, STACK_TOP[0]
+
+//	2. Push stack top magic number sequence (in little-endian fashion)
+//	   NOTE: Since the stack pointer is not pointing at any data, first "push"
+// 			 is just a regular store.
+LDR R0, STACK_TOP_MAGIC[3]
+SDW R0, %SP, #0
+LDR R0, STACK_TOP_MAGIC[2]
+PUSH R0
+LDR R0, STACK_TOP_MAGIC[1]
+PUSH R0
+LDR R0, STACK_TOP_MAGIC[0]
+PUSH R0
+//	3.	Set BP to point at top-of-stack magic number sequence
+//		(first two bytes act as "saved bp" of the "caller" of __start)
 MAA %BP, %SP, #0
-//	2. int ret = main(); (no arguments)
-//		1.	Allocate space for the int return type of main().
+//	4. int ret = main(); (no arguments)
+//		1.	Allocate space for the int return type of main(). (local variable)
+//			NOTE: Since the stack pointer is not pointing at any data, subtract
+//				  by sizeof(ret) - 1 to ensure that it points at ret's first
+//				  byte (in little-endian)
 MAA %SP, %SP, #-2
 //		2.	Push caller-saved registers (not needed; for demonstration)
 PUSH R0
@@ -204,12 +229,23 @@ PUSH R0
 MAG R0, %DP, L
 PUSH R0
 //		3.	Push callee arguments (needed for return value pointer)
-MAA, %DP, %SP, #6
+MAA, %DP, %BP, __start_LOCAL_ret
 MAG R0, %DP, H
 PUSH R0
 MAG R0, %DP, L
 PUSH R0
 //		4.	Call main([int *ret_val])
+OUT 'C'
+OUT 'A'
+OUT 'L'
+OUT 'L'
+OUT ' '
+OUT ':'
+OUT 'm'
+OUT 'a'
+OUT 'i'
+OUT 'n'
+OUT '\n'
 CALL :main
 //		5.	Pop callee args (needed for return value)
 POP R0
@@ -224,7 +260,7 @@ POP R2
 POP R1
 POP R0
 //		7.	DON'T free return value of main() (used as local variable)
-//	3. Print shell return value
+//	5. Print shell return value
 //		printf("SHELL $?: %d", ret_val)
 POP R0	//	R0 = ret_val low
 POP R1	//	R1 = ret_val high
@@ -244,10 +280,15 @@ OUT 'x'
 OUT R1, I
 OUT R0, I
 
-//	4. Break
+//	6. Break
 BRK
 
 :main
+OUT 'm'
+OUT 'a'
+OUT 'i'
+OUT 'n'
+OUT '\n'
 .define 1 main_ARG_ret_val		 4
 .define 1 main_ARG_ret_val_hi	 5
 .define	1 main_LOCAL			-6	// I.e., size of local variable "struct"
@@ -302,7 +343,7 @@ PUSH R0
 MAG R0, %DP, L
 PUSH R0
 //				2.	'B' = 66
-LDR R0, #65
+LDR R0, #66
 PUSH R0
 //			3.	Call uint8_to_int()
 CALL :math_uint8_to_int
@@ -314,7 +355,7 @@ MAA %SP, %SP, #3
 //			1.	Push caller-saved registers (none needed)
 //			2.	Push callee arguments
 //				1.	&ret (return value)
-MAA %DP, %BP, main_ARG_ret_val
+MAA %DP, %BP, main_LOCAL_ret
 MAG R0, %DP, H
 PUSH R0
 MAG R0, %DP, L
@@ -384,12 +425,30 @@ RTS
 //
 // @c_source
 // int uint8_to_int(uint8_t x) {
-// 		return x;
+// 		return (int)x;
 // }
 .define 1 math_uint8_to_int_ARG_x			4
 .define	1 math_uint8_to_int_ARG_ret_val		5
 .define	1 math_uint8_to_int_ARG_ret_val_hi	6
 :math_uint8_to_int
+OUT 'm'
+OUT 'a'
+OUT 't'
+OUT 'h'
+OUT '_'
+OUT 'u'
+OUT 'i'
+OUT 'n'
+OUT 't'
+OUT '8'
+OUT '_'
+OUT 't'
+OUT 'o'
+OUT '_'
+OUT 'i'
+OUT 'n'
+OUT 't'
+OUT '\n'
 //	prolog (assumes caller's return address is at the top of the stack)
 //		1. Push caller's BP to the stack (little-endian)
 //			1. R0 = BP[H], Push R0
@@ -458,6 +517,19 @@ RTS
 .define 1 math_sub_int_ARG_ret_val		8
 .define 1 math_sub_int_ARG_ret_val_hi	9
 :math_sub_int
+OUT 'm'
+OUT 'a'
+OUT 't'
+OUT 'h'
+OUT '_'
+OUT 's'
+OUT 'u'
+OUT 'b'
+OUT '_'
+OUT 'i'
+OUT 'n'
+OUT 't'
+OUT '\n'
 //	prolog
 //		1. Push caller's BP to the stack (little-endian)
 //			1. R0 = BP[H], Push R0
@@ -512,5 +584,356 @@ MGA %BP, H, R0
 //		4.	Return (RTS)
 RTS
 
+// int sub_uint8(uint8_t x, uint8_t y [, int *ret_val])
+// @brief Given two unsigned bytes, this function returns their difference as an
+//		  integer.
+// @param[in] x: an unsigned byte (range: 0 - 255)
+// @param[in] y: an unsigned byte (range: 0 - 255)
+// @regs (which caller-saved registers are used): DP, R0
+// @stack (local variables)
+// name - [bp - offset] - explanation
+// ret  - [bp - 2] - stores return value (before copied to caller)
+// @ret x - y stored as an integer (which can store the full range of the
+//		difference [-255, 255])
+//
+// @c_source
+// int sub_uint8(uint8_t x, uint8_t y)
+// {
+// 		return sub_int(uint8_to_int(x), uint8_to_int(y));
+// }
+.define 1 math_sub_uint8_ARGS			 4	// size of args "struct"
+.define 1 math_sub_uint8_ARG_x			 4
+.define 1 math_sub_uint8_ARG_y			 5
+.define 1 math_sub_uint8_ARG_ret_val	 6
+.define 1 math_sub_uint8_ARG_ret_val_hi	 7
+
+.define	1 math_sub_uint8_LOCALS			-6	// size of local variables "struct"
+.define 1 math_sub_uint8_LOCAL_ret		-2
+.define 1 math_sub_uint8_LOCAL_ret_hi	-1
+.define 1 math_sub_uint8_LOCAL_tmp1		-4
+.define 1 math_sub_uint8_LOCAL_tmp1_hi	-3
+.define 1 math_sub_uint8_LOCAL_tmp2		-6
+.define 1 math_sub_uint8_LOCAL_tmp2_hi	-5
+:math_sub_uint8
+OUT 'm'
+OUT 'a'
+OUT 't'
+OUT 'h'
+OUT '_'
+OUT 's'
+OUT 'u'
+OUT 'b'
+OUT '_'
+OUT 'u'
+OUT 'i'
+OUT 'n'
+OUT 't'
+OUT '8'
+OUT '\n'
+//	prolog
+//		1. Push caller's BP to the stack
+MAG R0, %BP, H
+PUSH R0
+MAG R0, %BP, L
+PUSH R0
+//		2. BP = SP
+MAA %BP, %SP, #0
+//		3. Make space for local variables
+MAA %SP, %SP, math_sub_uint8_LOCALS
+
+//	function body
+//	1.	ret = sub_int(uint8_to_int(x), uint8_to_int(y));
+//		1.	int tmp1 = uint8_to_int(x);
+//			*	Use tmp1 as return value (push &tmp1 as ret_val arg).
+//			1.	Push caller-saved registers (not needed).
+//			2.	Push callee arguments
+//				1.	&tmp1 (return value)
+MAA %DP, %BP, math_sub_uint8_LOCAL_tmp1
+MAG R0, %DP, H
+PUSH R0,
+MAG R0, %DP, L
+PUSH R0
+//				2.	x
+MAA %DP, %BP, math_sub_uint8_ARG_x
+LDW R0, %DP, #0
+PUSH R0
+//			3.	Call uint8_to_int()
+CALL :math_uint8_to_int
+//			4.	Pop callee arguments
+MAA %SP, %SP, #3
+//			5.	Pop saved registers (none)
+//		2.	int tmp2 = uint8_to_int(y);
+//			*	Use tmp2 as return value (push &tmp2 as ret_val arg).
+//			1.	Push caller-saved registers (not needed).
+//			2.	Push callee arguments.
+//				1.	&tmp2 (return value)
+MAA %DP, %BP, math_sub_uint8_LOCAL_tmp2
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//				2.	y
+MAA %DP, %BP, math_sub_uint8_ARG_y
+LDW R0, %DP, #0
+PUSH R0
+//			3.	Call uint8_to_int()
+CALL :math_uint8_to_int
+//			4.	Pop callee arguments
+MAA %SP, %SP, #3
+//			5.	Pop saved registers (none)
+//		3.	ret = sub_int(tmp1, tmp2)
+//			*	Use ret as return value (push &ret as ret_val arg).
+//			1.	Push caller-saved registers (not needed).
+//			2.	Push callee arguments.
+//				1.	&ret (return value)
+MAA %DP, %BP, math_sub_uint8_LOCAL_ret
+MAG R0, %DP, H
+PUSH R0
+MAG R0, %DP, L
+PUSH R0
+//				2.	tmp2
+MAA %DP, %BP, math_sub_uint8_LOCAL_tmp2
+LDW R0, %DP, #1
+PUSH R0
+LDW R0, %DP, #0
+PUSH R0
+//				3.	tmp1
+MAA %DP, %BP, math_sub_uint8_LOCAL_tmp1
+LDW R0, %DP, #1
+PUSH R0
+LDW R0, %DP, #0
+PUSH R0
+//			3.	Call sub_int()
+CALL :math_sub_int
+//			4.	Pop callee arguments
+MAA %SP, %SP, #6	// magic number should be replaced with math_sub_int_ARGS
+//			5.	Pop saved registers (none)
+
+//	epilog
+//		1.	Write return value
+//			1.	DP = ret_val
+LDW R0, %BP, math_sub_uint8_ARG_ret_val
+MGA %DP, L, R0
+LDW R0, %BP, math_sub_uint8_ARG_ret_val_hi
+MGA %DP, H, R0
+//			2.	*DP = ret --> *ret_val = ret
+LDW R0, %BP, math_sub_uint8_LOCAL_ret
+SDW R0, %DP, #0
+LDW R0, %BP, math_sub_uint8_LOCAL_ret_hi
+SDW R0, %DP, #1
+//		2.	Free stack frame (SP = BP)
+MAA %SP, %BP, #0
+//		3.	Pop saved BP from stack
+POP R0
+MGA %BP, L, R0
+POP R0
+MGA %BP, H, R0
+//		4.	Return (RTS)
+RTS
+
 // String Library (<string.h>) (string_*)
 
+// int strcmp(const char *s1, const char *s2 [, int *ret_val])
+// @brief compare two strings
+// @param[in] s1: a string
+// @param[in] s2: a string
+// @regs (which caller-saved registers are used):
+// @stack (local variables)
+// ret - [bp - 2] - stores return value (before copied to caller)
+// @ret 0 if s1 and s2 are equal
+//      a negative value if s1 is less than s2
+//      a positive value if s1 is greater than s2
+// @pre The caller ensures that s1 and s2 are not NULL and are null-terminated
+//      C strings.
+// @c_source
+// int strcmp(const char *s1, const char *s2)
+// {
+// 		int ret;
+//		while (*s1 != '\0' && *s2 != '\0') {
+//			ret = sub_uint8(*s1, *s2);
+//			if (ret != 0)	goto exit;
+//			s1++;
+//			s2++;
+//		}
+//		ret = sub_uint8(*s1, *s2);
+// exit:
+//		return ret;
+// }
+.define 1 string_strcmp_ARGS			 6	// size of args "struct"
+.define 1 string_strcmp_ARG_s1			 4
+.define 1 string_strcmp_ARG_s1_hi		 5
+.define 1 string_strcmp_ARG_s2			 6
+.define 1 string_strcmp_ARG_s2_hi		 7
+.define 1 string_strcmp_ARG_ret_val		 8
+.define 1 string_strcmp_ARG_ret_val_hi	 9
+
+.define 1 string_strcmp_LOCALS			-2	// size of local variables "struct"
+.define 1 string_strcmp_LOCAL_ret		-2
+.define 1 string_strcmp_LOCAL_ret_hi	-1
+:string_strcmp
+OUT 's'
+OUT 't'
+OUT 'r'
+OUT 'i'
+OUT 'n'
+OUT 'g'
+OUT '_'
+OUT 's'
+OUT 't'
+OUT 'r'
+OUT 'c'
+OUT 'm'
+OUT 'p'
+OUT '\n'
+//	prolog
+//	1.	Push caller's BP to the stack
+MAG R0, %BP, H
+PUSH R0
+MAG R0, %BP, L
+PUSH R0
+//	2.	BP = SP
+MAA %BP, %SP, #0
+//	3.	Make space for local variables
+MAA %SP, %SP, string_strcmp_LOCALS
+
+//	function body
+//	R0 = *s1, R1 = *s2, R2 and R3 temp variables
+//	1.	while (*s1 != '\0' && *s2 != '\0') {
+:string_strcmp_loop
+//		*	Evaluate loop condition
+//		1.	if (*s1 == '\0') break;
+//			1.	R0 = *s1.
+//				1.	DP = s1
+LDW R2, %BP, string_strcmp_ARG_s1
+MGA %DP, L, R2
+LDW R2, %BP, string_strcmp_ARG_s1_hi
+MGA %DP, H, R2
+//				2.	R0 = *DP
+LDW R0, %DP, #0
+//			2.	If R0 == '\0', goto end of loop label.
+TST R0, #0
+BEQ :string_strcmp_loop_end
+//		2.	if (*s2 == '\0') break;
+//			1.	R1 = *s2.
+//				1.	DP = s2
+LDW R2, %BP, string_strcmp_ARG_s2
+MGA %DP, L, R2
+LDW R2, %BP, string_strcmp_ARG_s2_hi
+MGA %DP, H, R2
+//				2.	R1 = *DP
+LDW R1, %DP, #0
+//			2.	If R1 == '\0', goto end of loop label.
+TST R1, #0
+BEQ :string_strcmp_loop_end
+//	2.		ret = sub_uint8(*s1, *s2);
+//		*	Use ret as return value (push &ret as ret_val arg).
+//			1.	Push caller-saved registers (none - R0 and R1 are used for this
+//				call only).
+//			2.	Push callee arguments.
+//				1.	&ret (return value)
+MAA %DP, %BP, string_strcmp_LOCAL_ret
+MAG R2, %DP, H
+PUSH R2
+MAG R2, %DP, L
+PUSH R2
+//				2.	*s2 (R1)
+PUSH R1
+//				3.	*s1 (R0)
+PUSH R0
+//			3.	Call math_sub_uint8()
+CALL :math_sub_uint8
+//			4.	Pop callee arguments
+MAA %SP, %SP, math_sub_uint8_ARGS
+//			5.	Pop saved registers (none)
+//	3.		if (ret != 0) goto exit.
+//			1.	R2 = ret[low]. If R2 is not 0, goto epilog.
+LDW R2, %BP, string_strcmp_LOCAL_ret
+TST R2, #0
+BNE :string_strcmp_epilog
+//			2.	R2 = ret[hi]. If R2 is not 0, goto epilog.
+LDW R2, %BP, string_strcmp_LOCAL_ret_hi
+TST R2, #0
+BNE :string_strcmp_epilog
+//	4.		s1++, s2++;
+//			*	At this point, can overwrite R0 and R1 since their values won't
+//				be used in the loop again.
+//			1.	R0 = s1 low, R1 = s1 hi
+LDW R0, %BP, string_strcmp_ARG_s1
+LDW R1, %BP, string_strcmp_ARG_s1_hi
+//			2.	Increment R0 then ADC R1 with 0 (i.e., will add carry only if
+//				needed).
+INC R0
+ADC R1, #0
+//			3.	s1 = {R1, R0}.
+SDW R0, %BP, string_strcmp_ARG_s1
+SDW R1, %BP, string_strcmp_ARG_s1_hi
+//			4.	R0 = s2 low, R2 = s2 hi
+LDW R0, %BP, string_strcmp_ARG_s2
+LDW R1, %BP, string_strcmp_ARG_s2_hi
+//			5.	Increment R0 then ADC R1 with 0
+INC R0
+ADC R1, #0
+//			6.	s2 = {R1, R0}.
+SDW R0, %BP, string_strcmp_ARG_s2
+SDW R1, %BP, string_strcmp_ARG_s2_hi
+JMP :string_strcmp_loop
+:string_strcmp_loop_end
+//		}
+//	5.	ret = sub_uint8(*s1, *s2).
+//		*	Use ret as return value (push &ret as ret_val arg).
+//		1.	R0 = *s1
+//			1.	DP = s1
+LDW R2, %BP, string_strcmp_ARG_s1
+MGA %DP, L, R2
+LDW R2, %BP, string_strcmp_ARG_s1_hi
+MGA %DP, H, R2
+//			2.	R0 = *DP
+LDW R0, %DP, #0
+//		2.	R1 = *s2
+//			1.	DP = s2
+LDW R2, %BP, string_strcmp_ARG_s2
+MGA %DP, L, R2
+LDW R2, %BP, string_strcmp_ARG_s2_hi
+MGA %DP, H, R2
+//			2.	R1 = *DP
+LDW R1, %DP, #0
+//		3.	Push caller-saved registers (none).
+//		4.	Push callee arguments.
+//			1.	&ret (return value)
+MAA %DP, %BP, string_strcmp_LOCAL_ret
+MAG R2, %DP, H
+PUSH R2
+MAG R2, %DP, L
+PUSH R2
+//			2.	*s2 (R1)
+PUSH R1
+//			3.	*s1 (R0)
+PUSH R0
+//		5.	Call math_sub_uint8()
+CALL :math_sub_uint8
+//		6.	Pop callee arguments
+MAA %SP, %SP, math_sub_uint8_ARGS
+//		7.	Pop saved registers (none)
+
+//	epilog
+:string_strcmp_epilog
+//	1.	Write return value
+//		1.	DP = ret_val
+LDW R0, %BP, string_strcmp_ARG_ret_val
+MGA %DP, L, R0
+LDW R0, %BP, string_strcmp_ARG_ret_val_hi
+MGA %DP, H, R0
+//		2.	*DP = ret --> *ret_val = ret
+LDW R0, %BP, string_strcmp_LOCAL_ret
+SDW R0, %DP, #0
+LDW R0, %BP, string_strcmp_LOCAL_ret_hi
+SDW R0, %DP, #1
+//	2.	Free stack frame (SP = BP)
+MAA %SP, %BP, #0
+//	3.	Pop saved BP from stack
+POP R0
+MGA %BP, L, R0
+POP R0
+MGA %BP, H, R0
+//	4.	Return (RTS)
+RTS
