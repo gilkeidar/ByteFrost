@@ -17,6 +17,12 @@ void Preprocessor::run(std::vector<Line*>& lines) {
 				this->handleDirective(directive_line);
 				break;
 			}
+		}
+	}
+	/* Second pass to ensure that constants used before their definitions do
+	 * not throw an error */
+	for (Line* line : lines) {
+		switch (line->type) {
 			case LineType::INSTRUCTION: {
 				//	Case 2: Line is an InstructionLine.
 				//	Iterate through the line's vector of Tokens.

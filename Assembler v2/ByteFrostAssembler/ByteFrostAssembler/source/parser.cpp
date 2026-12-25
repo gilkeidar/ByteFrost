@@ -383,7 +383,8 @@ bool Parser::matchesInstructionArgs(std::vector<Token> tokens, AssemblyInstructi
 			TokenType::IMMEDIATE,
 			TokenType::TEXT,
 			TokenType::BYTE_CONSTANT,
-			TokenType::BYTE_LABEL
+			TokenType::BYTE_LABEL,
+			TokenType::CHARACTER
 		});
 
 	for (int i = 0; i < instruction.expected_param_types.size(); i++) {
