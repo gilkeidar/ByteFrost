@@ -237,16 +237,16 @@ void new_line()
 
 int convert_input(byte * input)
 {
-  if (*input < 10)
-  {
-    *input = *input + 48;
-    return PRINT_CHAR;
-  }
-  if (*input < 16)
-  {
-    *input = *input - 10 + 'A';
-    return PRINT_CHAR;
-  }
+  // if (*input < 10)
+  // {
+  //   *input = *input + 48;
+  //   return PRINT_CHAR;
+  // }
+  // if (*input < 16)
+  // {
+  //   *input = *input - 10 + 'A';
+  //   return PRINT_CHAR;
+  // }
 
   // ESCAPE SEQUENCES
   if (*input == 0x10)
@@ -374,7 +374,8 @@ void setup()
   // Setup interrupt handling
   attachInterrupt(digitalPinToInterrupt(disp_en), disp_en_handler, RISING); // inverted source signal so both display and the display register should react to rising edge of disp_en signal
 
-  Serial.begin(57600); // open the serial port at 57600 bps:
+  // Serial.begin(57600); // open the serial port at 57600 bps:
+  Serial.begin(115200);
 }
 byte inputChar;
 void loop() {
