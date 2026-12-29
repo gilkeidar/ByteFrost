@@ -81,19 +81,19 @@ Avrdude done.  Thank you.
 
 // include the library code:
 #include <LiquidCrystal.h>
-#define ROWS  4
-#define COLS  20
-#define PRINT_CHAR  0
+#define ROWS 4
+#define COLS 20
+#define PRINT_CHAR 0
 #define ESCAPE_CHAR 1
-#define QUEUE_SIZE  256
+#define QUEUE_SIZE 256
 
 // Library functions
 
-#define setPin(b) ( (b)<8 ? PORTD |=(1<<(b)) : PORTB |=(1<<(b-8)) )
+#define setPin(b) ((b) < 8 ? PORTD |= (1 << (b)) : PORTB |= (1 << (b - 8)))
 
-#define clrPin(b) ( (b)<8 ? PORTD &=~(1<<(b)) : PORTB &=~(1<<(b-8)) )
+#define clrPin(b) ((b) < 8 ? PORTD &= ~(1 << (b)) : PORTB &= ~(1 << (b - 8)))
 
-#define tstPin(b) ( (b)<8 ? (PORTD &(1<<(b)))!=0 : (PORTB &(1<<(b-8)))!=0 )
+#define tstPin(b) ((b) < 8 ? (PORTD & (1 << (b))) != 0 : (PORTB & (1 << (b - 8))) != 0)
 
 
 typedef struct queue_item {
@@ -103,14 +103,13 @@ typedef struct queue_item {
 
 // initialize the library by associating any needed LCD interface pin
 // with the arduino pin number it is connected to
-const int rs = 12, en = 11, d0 = 1, d1 = 0, d2 = 13, d3 = 3, d4 = 4, d5 = 5, d6 = 6, d7 = 7; // d0 and d1 are switched in the implementation
-// byte display_data_out[] = {d0, d1, d2, d3, d4, d5, d6, d7};    
-byte display_data_out[] = {d4, d5, d6, d7};    
+const int rs = 12, en = 11, d0 = 1, d1 = 0, d2 = 13, d3 = 3, d4 = 4, d5 = 5, d6 = 6, d7 = 7;  // d0 and d1 are switched in the implementation
+// byte display_data_out[] = {d0, d1, d2, d3, d4, d5, d6, d7};
+byte display_data_out[] = { d4, d5, d6, d7 };
 // LiquidCrystal lcd(rs, en, d0, d1, d2, d3, d4, d5, d6, d7);  // Initialize for 8bit
-LiquidCrystal lcd(rs, en, d4, d5, d6, d7);                  // Initialize for 4bit
+LiquidCrystal lcd(rs, en, d4, d5, d6, d7);  // Initialize for 4bit
 
-void pulseEnable(void)
-{
+void pulseEnable(void) {
   clrPin(en);
   delayMicroseconds(10);
   setPin(en);
@@ -119,9 +118,8 @@ void pulseEnable(void)
   delayMicroseconds(12);
 }
 
-void write4bits(uint8_t value) 
-{
-  PORTD = ((value & 0x0f) << 4) |(PORTD & 0x0f);  // PD4, PD5, PD6, PD7  <- value  | dont change D3:D0
+void write4bits(uint8_t value) {
+  PORTD = ((value & 0x0f) << 4) | (PORTD & 0x0f);  // PD4, PD5, PD6, PD7  <- value  | dont change D3:D0
   pulseEnable();
 }
 #if 0
@@ -142,65 +140,60 @@ void write8bits(uint8_t value) {
 #endif
 
 // write either command or data, with automatic 4/8-bit selection
-void send(uint8_t value, uint8_t mode)
-{
+void send(uint8_t value, uint8_t mode) {
   digitalWrite(rs, mode);
 
   // write8bits(value);
 
-  write4bits(value>>4);
+  write4bits(value >> 4);
   write4bits(value);
 }
 
-inline size_t write(uint8_t value) 
-{
+inline size_t write(uint8_t value) {
   send(value, HIGH);
-  return 1; // assume sucess
+  return 1;  // assume sucess
 }
 
 // Library functions
 
 void scroll_up();
 void new_line();
-int convert_input(byte * input);
+int convert_input(byte* input);
 void disp_write(char input);
 
 
 
-byte input_char;        // Input from data_bus_in
-bool valid_input;       // Whether or not reading value from data_bus_in
-int cur_row;            // Current row
-int cur_col;            // Current column
-byte shadow[ROWS][COLS];  // Shadow of display
-byte disp_buffer[ROWS * COLS];  //  Display buffer 
+byte input_char;                // Input from data_bus_in
+bool valid_input;               // Whether or not reading value from data_bus_in
+int cur_row;                    // Current row
+int cur_col;                    // Current column
+byte shadow[ROWS][COLS];        // Shadow of display
+byte disp_buffer[ROWS * COLS];  //  Display buffer
 int buffer_index;               //  Buffer index
 
 // Buffer (queue)
-Character queue[QUEUE_SIZE]; // Input queue
-byte queue_base = 0;     // Base index of queue
-byte queue_pos = 0;      // Position in queue
+Character queue[QUEUE_SIZE];  // Input queue
+byte queue_base = 0;          // Base index of queue
+byte queue_pos = 0;           // Position in queue
 
 // Computer Bus vars
 byte disp_en = 2;
 byte disp_en_val;
-byte ascii_or_int = 10;  // D10 If 0: Print as ASCII; if 1: Print as integer (hex)
-byte data_bus_in[] = {14, 15, 16, 17, 18, 19, 8, 9}; // A0, A1, A2, A3, A4, A5, D8, D9
-byte kbd_data = d2;  // d2 = 13 
-byte kbd_clk = d3;   // d3 = 3
+byte ascii_or_int = 10;                                 // D10 If 0: Print as ASCII; if 1: Print as integer (hex)
+byte data_bus_in[] = { 14, 15, 16, 17, 18, 19, 8, 9 };  // A0, A1, A2, A3, A4, A5, D8, D9
+byte kbd_data = d2;                                     // d2 = 13
+byte kbd_clk = d3;                                      // d3 = 3
 
 // Edge detector vars
-bool was_low = true;    // For positive edge
-bool was_high = true;   // For negative edge
+bool was_low = true;   // For positive edge
+bool was_high = true;  // For negative edge
 
-void scroll_up()
-{
+void scroll_up() {
   // Scroll upwards
   int i, j;
-  for (i = 1; i < ROWS; i++)
-  {
+  for (i = 1; i < ROWS; i++) {
     lcd.setCursor(0, i - 1);
-    for (j = 0; j < COLS; j++)
-    {
+    for (j = 0; j < COLS; j++) {
       /*if(shadow[i - 1][j] != shadow[i][j])
       {
         write(shadow[i][j]);
@@ -208,25 +201,22 @@ void scroll_up()
       shadow[i - 1][j] = shadow[i][j];
       //lcd.setCursor(j, i - 1);
       //lcd.write(shadow[i-1][j]);
-      write(shadow[i-1][j]);
+      write(shadow[i - 1][j]);
     }
   }
 
   lcd.setCursor(0, ROWS - 1);
-  for (j = 0; j < COLS; j++)
-  {
+  for (j = 0; j < COLS; j++) {
     shadow[ROWS - 1][j] = ' ';
     write(' ');
   }
 }
 
-void new_line()
-{
+void new_line() {
   // Set cursor to new_line
   cur_row++;
   cur_col = 0;
-  if (cur_row >= ROWS)
-  {
+  if (cur_row >= ROWS) {
     cur_row = ROWS - 1;
     scroll_up();
   }
@@ -235,56 +225,51 @@ void new_line()
   Serial.println();
 }
 
-int convert_input(byte * input)
-{
-  // if (*input < 10)
-  // {
-  //   *input = *input + 48;
-  //   return PRINT_CHAR;
-  // }
-  // if (*input < 16)
-  // {
-  //   *input = *input - 10 + 'A';
-  //   return PRINT_CHAR;
-  // }
-
-  // ESCAPE SEQUENCES
-  if (*input == 0x10)
-  {
-    // NEWLINE
-    new_line();
-    return ESCAPE_CHAR;
+int convert_input(byte* input) {
+  if (*input < 10) {
+    *input = *input + 48;
+    return PRINT_CHAR;
+  }
+  if (*input < 16) {
+    *input = *input - 10 + 'A';
+    return PRINT_CHAR;
   }
 
-  return PRINT_CHAR;
+  // // ESCAPE SEQUENCES
+  // if (*input == 0x10)
+  // {
+  //   // NEWLINE
+  //   new_line();
+  //   return ESCAPE_CHAR;
+  // }
+
+  // return PRINT_CHAR;
 }
 
-void disp_write(unsigned char input)
-{
-    if (cur_col >= COLS)
+void disp_write(unsigned char input) {
+  if (cur_col >= COLS) {
+    // Overflowed cols, change cursor position to first line on next row
+    cur_col = 0;
+    cur_row++;
+
+    if (cur_row >= ROWS)  // Overflowed, go back to first position
     {
-      // Overflowed cols, change cursor position to first line on next row
+      //cur_row = cur_col = 0;
+      scroll_up();
+      cur_row = ROWS - 1;
       cur_col = 0;
-      cur_row++;
-
-      if (cur_row >= ROWS) // Overflowed, go back to first position
-      {
-        //cur_row = cur_col = 0;
-        scroll_up();
-        cur_row = ROWS - 1;
-        cur_col = 0;
-      }
-
-      lcd.setCursor(cur_col, cur_row); 
     }
-     //lcd.setCursor(cur_col, cur_row);
-     //lcd.write(input);
 
-    write(input);
-    Serial.write(input);  
-    // Write character to shadow
-    shadow[cur_row][cur_col] = input;
-    cur_col++;
+    lcd.setCursor(cur_col, cur_row);
+  }
+  //lcd.setCursor(cur_col, cur_row);
+  //lcd.write(input);
+
+  write(input);
+  Serial.write(input);
+  // Write character to shadow
+  shadow[cur_row][cur_col] = input;
+  cur_col++;
 }
 
 
@@ -292,8 +277,7 @@ byte input_type;
 Character curr_char;
 int num_interrupts = 0;
 
-void send_char_to_ByteFrost(byte inputChar)
-{
+void send_char_to_ByteFrost(byte inputChar) {
   /*
   * The format is similar to the original UART with a leading 'Start' bit that is used by the HW
   * to indicate the charecter is ready. 
@@ -309,18 +293,17 @@ void send_char_to_ByteFrost(byte inputChar)
   */
   digitalWrite(kbd_clk, 0);
 
-    // Leading 1 Start bit indicating "Ready" when it reaches the 9th position
-    
-    digitalWrite(kbd_data, 1);
-    delayMicroseconds(1);
-    digitalWrite(kbd_clk, 1);  // Load data
-    delayMicroseconds(1);
-    digitalWrite(kbd_clk, 0);  // Finish at zero 
+  // Leading 1 Start bit indicating "Ready" when it reaches the 9th position
+
+  digitalWrite(kbd_data, 1);
+  delayMicroseconds(1);
+  digitalWrite(kbd_clk, 1);  // Load data
+  delayMicroseconds(1);
+  digitalWrite(kbd_clk, 0);  // Finish at zero
 
   // Breadboard order: for (i = 0; i < 8; i++)
   // PCB Order:        for (i = 7; i >= 0 ; i--)
-  for(i = 7; i >= 0; i--)
-  {
+  for (i = 7; i >= 0; i--) {
     digitalWrite(kbd_data, (inputChar >> i) & 0x01);
     delayMicroseconds(1);
     digitalWrite(kbd_clk, 1);
@@ -328,35 +311,32 @@ void send_char_to_ByteFrost(byte inputChar)
     digitalWrite(kbd_clk, 0);  // Finish at zero
   }
 }
-void disp_en_handler()
-{
+void disp_en_handler() {
   // Read input and add to queue
-  input_type = (PINB & 0x04) >> 2; // PB2
- // input_type = (analogRead(A6) > 100); RK: This test failed as analog read takes 100uS, so it work nice while clock is slow but cannot fit ByteFrost at 400KHz!
+  input_type = (PINB & 0x04) >> 2;                    // PB2
+                                                      // input_type = (analogRead(A6) > 100); RK: This test failed as analog read takes 100uS, so it work nice while clock is slow but cannot fit ByteFrost at 400KHz!
   input_char = (PINC & 0x3f) | ((PINB & 0x03) << 6);  // PB1, PB0, PC5..PC0
 
-  queue[queue_pos++] = {input_char, input_type};
-  if(queue_pos >= QUEUE_SIZE)
-        queue_pos=0;
+  queue[queue_pos++] = { input_char, input_type };
+  if (queue_pos >= QUEUE_SIZE)
+    queue_pos = 0;
 }
 
-void setup() 
-{
+void setup() {
   // set up the LCD's number of columns and rows:
   lcd.begin(COLS, ROWS);
   lcd.cursor();
   lcd.blink();
 
   // Set data_bus_in pins
-  pinMode(disp_en, INPUT);      //  Set D13 as "display_enable" input
-  pinMode(ascii_or_int, INPUT); //  Set D8 as "ascii or integer" input
+  pinMode(disp_en, INPUT);       //  Set D13 as "display_enable" input
+  pinMode(ascii_or_int, INPUT);  //  Set D8 as "ascii or integer" input
   pinMode(kbd_data, OUTPUT);
   pinMode(kbd_clk, OUTPUT);
-  
+
   int i;
-  for (i = 0; i < sizeof(data_bus_in); i++)
-  {
-    pinMode(data_bus_in[i], INPUT); 
+  for (i = 0; i < sizeof(data_bus_in); i++) {
+    pinMode(data_bus_in[i], INPUT);
   }
 
   for (i = 0; i < sizeof(display_data_out); i++)
@@ -372,17 +352,16 @@ void setup()
   buffer_index = 0;
 
   // Setup interrupt handling
-  attachInterrupt(digitalPinToInterrupt(disp_en), disp_en_handler, RISING); // inverted source signal so both display and the display register should react to rising edge of disp_en signal
+  attachInterrupt(digitalPinToInterrupt(disp_en), disp_en_handler, RISING);  // inverted source signal so both display and the display register should react to rising edge of disp_en signal
 
   // Serial.begin(57600); // open the serial port at 57600 bps:
   Serial.begin(115200);
 }
 byte inputChar;
 void loop() {
-  if (Serial.available() > 0) 
-  {
-      inputChar = Serial.read();
-      send_char_to_ByteFrost(inputChar);
+  if (Serial.available() > 0) {
+    inputChar = Serial.read();
+    send_char_to_ByteFrost(inputChar);
 #if 0
       // Debug - echo the charecter on the display
       // Read input and add to queue
@@ -391,36 +370,38 @@ void loop() {
       queue[queue_pos++] = {input_char, input_type};
       if(queue_pos >= QUEUE_SIZE)
           queue_pos = 0;
-#endif        
+#endif
   }
 
-  if (queue_pos != queue_base)
-  {
-    
+  if (queue_pos != queue_base) {
+
     // Queue not empty - print first character
     curr_char = queue[queue_base];
-    if (!curr_char.type)  // Print as ASCII
+    if (!curr_char.type)  // Interpret value as ASCII. Control charecters must be sent as ASCII, not as Integer.
     {
       //Serial.println("Printing ascii");
-      if (convert_input(&(curr_char.input_char)) == PRINT_CHAR)
+      if (curr_char.input_char == 0x10)  // New line
       {
+        new_line();
+      } else {
         //Serial.print("curr_char.input_char: ");
         //Serial.println(curr_char.input_char);
         disp_write(curr_char.input_char);
       }
-    }
-    else
+    } else  // Interpret value as Hex Integer
     {
       // Print as two 4-byte characters (print in hex)
       byte high_digit = curr_char.input_char >> 4;
       byte low_digit = curr_char.input_char & 0x0f;
-      convert_input(&high_digit);
+      if (high_digit != 0) {
+        convert_input(&high_digit);
+        disp_write(high_digit);
+      }
       convert_input(&low_digit);
-      disp_write(high_digit);
       disp_write(low_digit);
     }
     queue_base++;
-    if(queue_base >= QUEUE_SIZE)
-        queue_base = 0;
+    if (queue_base >= QUEUE_SIZE)
+      queue_base = 0;
   }
 }
