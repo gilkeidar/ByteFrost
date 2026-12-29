@@ -393,10 +393,10 @@ void loop() {
       // Print as two 4-byte characters (print in hex)
       byte high_digit = curr_char.input_char >> 4;
       byte low_digit = curr_char.input_char & 0x0f;
-      if (high_digit != 0) {
-        convert_input(&high_digit);
-        disp_write(high_digit);
-      }
+     
+      convert_input(&high_digit);
+      disp_write(high_digit);
+     
       convert_input(&low_digit);
       disp_write(low_digit);
     }
