@@ -93,7 +93,7 @@ OUT 'a'
 OUT 'i'
 OUT 'l'
 OUT ' '
-OUT R0, I
+OUT R0, I   // Page #
 OUT '\n'
 :page_written
 OUT '.'
@@ -145,6 +145,10 @@ OUT '\n'
 .define 2 address_1	0x1234
 .define 2 address_2	0xFEDC
 
+OUT ' '
+OUT '1'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x1B, I
@@ -254,6 +258,10 @@ BRK
 // MAA is tested similarly to LDA
 :maa_test
 
+OUT ' '
+OUT '2'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x18, I
@@ -320,12 +328,19 @@ JMP :nop_test
 //////////////////////////////////// Op Code 0x00 - NOP
 :nop_test
 
+OUT ' '
+OUT '3'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0, I
 OUT ':'
 OUT ' '
-
+OUT 'N'
+OUT 'O'
+OUT 'P'
+OUT '\n'
 // Test the number of clocks on NOPs
 
 //	The interface of the 32-bit cycle counter is as follows:
@@ -397,6 +412,10 @@ OUT '\n'
 ////////////////////////////////////
 
 //////////////////////////////////// Op Code 0x01 - BRK 
+OUT ' '
+OUT '4'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #1, I
@@ -414,6 +433,10 @@ OUT '\n'
 ////////////////////////////////////
 
 //////////////////////////////////// Op Code 0x02 - ALU 
+OUT ' '
+OUT '5'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #2, I
@@ -668,6 +691,10 @@ BNE :FAIL
 OUT '\n'
 
 //////////////////////////////////// Op Code 0x03 - LDR 
+OUT ' '
+OUT '6'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #3, I
@@ -684,6 +711,10 @@ OUT 'P'
 OUT '\n'
 
 //////////////////////////////////// Op Code 0x04 - MOV 
+OUT ' '
+OUT '7'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #4, I
@@ -721,6 +752,10 @@ BNE :FAIL
 OUT '\n'
 
 //////////////////////////////////// Op Code 0x05 - BRANCH ABS
+OUT ' '
+OUT '8'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #5, I
@@ -880,6 +915,10 @@ JMP :FAIL
 // The immediate is only 4 bit sign extended, so the range is [-8 .. 7] 
 // Only two parameter operations are applicable 
 OUT '\n'
+OUT ' '
+OUT '9'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #6, I
@@ -1020,6 +1059,10 @@ LDR R2, #0
 SDW R2, %DP, #0     // Reset mag_mga_result
 
 :mag_mga
+OUT '1'
+OUT '0'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x1A, I
@@ -1147,6 +1190,10 @@ JMP :FAIL
 :push_pop
 .define 1, stack_test_length 0xE0
 .define 2 stack_head	0x4500
+OUT '1'
+OUT '1'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x0E, I
@@ -1215,6 +1262,10 @@ LDA %DP, L, stack_head[0]
 LDA %BP, H, stack_head[1]
 LDA %BP, L, stack_head[0] 
 
+OUT '1'
+OUT '2'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x14, I
@@ -1299,6 +1350,10 @@ BEQ :sdw_test
 JMP :FAIL
 ////////////////////////////////////////////
 :sdw_test 
+OUT '1'
+OUT '3'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x16, I
@@ -1382,6 +1437,10 @@ JMP :FAIL
 
 ////////////////////////////////////////////
 :tst_imm_test 
+OUT '1'
+OUT '4'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x13, I
@@ -1445,6 +1504,10 @@ OUT '.'
 OUT '\n'
 ////////////////////////////////////////////
 :tst_call_jsr_rst 
+OUT '1'
+OUT '5'
+OUT '.'
+OUT ' '
 OUT 'O'
 OUT 'p'
 OUT #0x10, I

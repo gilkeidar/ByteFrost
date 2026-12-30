@@ -85,7 +85,9 @@ Avrdude done.  Thank you.
 #define COLS 20
 #define PRINT_CHAR 0
 #define ESCAPE_CHAR 1
-#define QUEUE_SIZE 256
+#define QUEUE_SIZE 512  // Note that the Producer does not stop if the queue is full. 
+                        // Once the Producer (queue_pos) passes the Consumer (queue_base), QUEUE_SIZE of text is lost.
+                        // This actually gives a clean start which is better than dropping letters whenever the queue is full which results in arbitrary missing letters.
 
 // Library functions
 
@@ -173,8 +175,8 @@ int buffer_index;               //  Buffer index
 
 // Buffer (queue)
 Character queue[QUEUE_SIZE];  // Input queue
-byte queue_base = 0;          // Base index of queue
-byte queue_pos = 0;           // Position in queue
+uint16_t queue_base = 0;          // Base index of queue
+uint16_t queue_pos = 0;           // Position in queue
 
 // Computer Bus vars
 byte disp_en = 2;
